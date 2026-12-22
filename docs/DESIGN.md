@@ -42,8 +42,8 @@ data Spotter shares is titles, companies, places, dates and links).
 |---|---|---|
 | Fetcher (`src/net`) | One HTTP client: a token bucket per host, a cap on requests in flight, retries with jittered backoff, `Retry-After`, conditional requests, timeouts | Done |
 | Adapters (`src/boards`) | Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Recruitee → one `Posting` shape; board links pasted from a careers page are recognised | Done |
-| Tracker (`src/track`) | Compares a fresh listing with what's stored: new, changed (which fields), unchanged, missing, closed after two misses in a row, reopened | Planned |
-| Store (`src/store`) | SQLite (Node's built-in `node:sqlite`): boards, postings with first/last seen, events, every fetch with its cost | Planned |
+| Tracker (`src/track`) | Compares a fresh listing with what's stored: new, changed (which fields), unchanged, missing, closed after two misses in a row, reopened | Done |
+| Store (`src/store`) | SQLite (Node's built-in `node:sqlite`): boards, postings with first/last seen, events, every fetch with its cost | Done |
 | CLI (`bin/spotter.ts`) | Add and remove boards, check them, list boards and search postings, with JSON output for scripts | Planned |
 | Normaliser | Is it an internship, which season ("Summer 2027"), which kind of role, where (city, country, remote) | Planned |
 | Classifier | A title classifier trained on boards that label their own jobs (Lever's "commitment", Ashby's "employment type"), applied to boards that don't | Planned |
