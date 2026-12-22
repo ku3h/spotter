@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "description": "Watches company job boards and tells you the moment an internship you want opens.",
   "type": "module",
+  "bin": {
+    "spotter": "./bin/spotter.ts"
+  },
   "scripts": {
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc -p ."
