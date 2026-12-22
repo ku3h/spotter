@@ -1,0 +1,63 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "9b1f0c2d-0000-4000-8000-00000000000a",
+      "title": "Software Engineer Intern",
+      "department": "Engineering",
+      "team": "Payments",
+      "employmentType": "Intern",
+      "location": "New York, NY",
+      "secondaryLocations": [
+        { "location": "San Francisco, CA", "address": { "postalAddress": { "addressRegion": "California", "addressCountry": "United States", "addressLocality": "San Francisco" } } }
+      ],
+      "publishedAt": "2026-12-14T16:30:00.000+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": { "postalAddress": { "addressRegion": "New York", "addressCountry": "United States", "addressLocality": "New York" } },
+      "jobUrl": "https://jobs.ashbyhq.com/examplelabs/9b1f0c2d-0000-4000-8000-00000000000a",
+      "applyUrl": "https://jobs.ashbyhq.com/examplelabs/9b1f0c2d-0000-4000-8000-00000000000a/application",
+      "descriptionHtml": "<p>Synthetic description.</p>",
+      "descriptionPlain": "Synthetic description.",
+      "shouldDisplayCompensationOnJobPostings": false
+    },
+    {
+      "id": "9b1f0c2d-0000-4000-8000-00000000000b",
+      "title": "Hidden Role",
+      "department": "Operations",
+      "team": "Operations",
+      "employmentType": "FullTime",
+      "location": "New York, NY",
+      "secondaryLocations": [],
+      "publishedAt": "2026-12-01T10:00:00.000+00:00",
+      "isListed": false,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "jobUrl": "https://jobs.ashbyhq.com/examplelabs/9b1f0c2d-0000-4000-8000-00000000000b",
+      "applyUrl": "https://jobs.ashbyhq.com/examplelabs/9b1f0c2d-0000-4000-8000-00000000000b/application",
+      "descriptionHtml": "<p>Synthetic description.</p>",
+      "descriptionPlain": "Synthetic description."
+    },
+    {
+      "id": "9b1f0c2d-0000-4000-8000-00000000000c",
+      "title": "Developer Relations Engineer",
+      "department": "Marketing",
+      "team": null,
+      "employmentType": "FullTime",
+      "location": "Remote (US)",
+      "secondaryLocations": [
+        { "location": "Remote (US)", "address": { "postalAddress": { "addressCountry": "United States" } } },
+        { "location": "Remote (Canada)", "address": { "postalAddress": { "addressCountry": "Canada" } } }
+      ],
+      "publishedAt": "2026-11-28T12:00:00.000+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": null,
+      "jobUrl": "https://jobs.ashbyhq.com/examplelabs/9b1f0c2d-0000-4000-8000-00000000000c",
+      "applyUrl": "https://jobs.ashbyhq.com/examplelabs/9b1f0c2d-0000-4000-8000-00000000000c/application",
+      "descriptionHtml": "<p>Synthetic description.</p>",
+      "descriptionPlain": "Synthetic description."
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "offers": [
+    {
+      "id": 2000001,
+      "slug": "software-engineering-intern",
+      "title": "Software Engineering Intern",
+      "company_name": "Example Labs",
+      "location": "Amsterdam, , Netherlands",
+      "city": "Amsterdam",
+      "country": "Netherlands",
+      "country_code": "NL",
+      "remote": false,
+      "hybrid": true,
+      "on_site": false,
+      "employment_type_code": "internship",
+      "experience_code": "student_college",
+      "education_code": "bachelor_degree",
+      "published_at": "2026-12-15 10:26:39 UTC",
+      "created_at": "2026-12-10 09:00:00 UTC",
+      "careers_url": "https://examplelabs.recruitee.com/o/software-engineering-intern",
+      "careers_apply_url": "https://examplelabs.recruitee.com/o/software-engineering-intern/c/new",
+      "department": "Engineering",
+      "tags": [],
+      "description": "<p>Synthetic description.</p>",
+      "requirements": "<p>Synthetic requirements.</p>",
+      "status": "published",
+      "locations": [
+        { "id": 501, "name": "Amsterdam HQ", "city": "Amsterdam", "state": "North Holland", "country": "Netherlands", "country_code": "NL", "street": "Synthetic Street 1", "postal_code": "1000 AA" }
+      ]
+    },
+    {
+      "id": 2000002,
+      "slug": "account-manager",
+      "title": "Account Manager",
+      "company_name": "Example Labs",
+      "location": "Remote job",
+      "city": null,
+      "country": null,
+      "remote": true,
+      "hybrid": false,
+      "on_site": false,
+      "employment_type_code": "fulltime_permanent",
+      "experience_code": "mid_level",
+      "published_at": "2026-12-01 08:00:00 UTC",
+      "careers_url": "https://examplelabs.recruitee.com/o/account-manager",
+      "department": null,
+      "locations": []
+    }
+  ]
+}

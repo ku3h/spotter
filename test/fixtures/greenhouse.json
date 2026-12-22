@@ -1,0 +1,72 @@
+{
+  "jobs": [
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/examplelabs/jobs/7100001",
+      "data_compliance": [{ "type": "gdpr", "requires_consent": false, "requires_processing_consent": false, "requires_retention_consent": false, "retention_period": null, "demographic_data_consent_applies": false }],
+      "internal_job_id": 6100001,
+      "location": { "name": "New York, NY" },
+      "metadata": [
+        { "id": 1001, "name": "Workplace Type", "value": "Hybrid", "value_type": "single_select" },
+        { "id": 1002, "name": "Visa Sponsorship", "value": true, "value_type": "boolean" }
+      ],
+      "id": 7100001,
+      "updated_at": "2026-12-18T09:15:02-05:00",
+      "requisition_id": "ENG-101",
+      "title": "Software Engineering Intern, Summer 2027",
+      "company_name": "Example Labs",
+      "first_published": "2026-12-15T10:00:00-05:00",
+      "language": "en",
+      "application_deadline": null
+    },
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/examplelabs/jobs/7100002",
+      "data_compliance": [],
+      "internal_job_id": 6100002,
+      "location": { "name": "Remote - US" },
+      "metadata": null,
+      "id": 7100002,
+      "updated_at": "2026-11-02T12:00:00Z",
+      "requisition_id": null,
+      "title": "  Senior   Data Engineer ",
+      "company_name": "Example Labs",
+      "first_published": null,
+      "language": "en",
+      "application_deadline": null
+    },
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/examplelabs/jobs/7100003",
+      "data_compliance": [],
+      "internal_job_id": 6100003,
+      "location": { "name": "Austin, TX" },
+      "metadata": [],
+      "id": 7100003,
+      "updated_at": "2026-12-01T12:00:00Z",
+      "requisition_id": null,
+      "title": "",
+      "company_name": "Example Labs",
+      "first_published": "2026-12-01T12:00:00Z",
+      "language": "en",
+      "application_deadline": null
+    },
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/examplelabs/jobs/7100004",
+      "data_compliance": [],
+      "internal_job_id": 6100004,
+      "location": { "name": "London" },
+      "metadata": [
+        { "id": 1001, "name": "Workplace Type", "value": null, "value_type": "single_select" },
+        { "id": 1003, "name": "Employment Type", "value": ["Contract", "Part-time"], "value_type": "multi_select" },
+        { "id": 1004, "name": "Experience Level", "value": "Entry Level", "value_type": "single_select" }
+      ],
+      "id": 7100004,
+      "updated_at": "2026-12-10T08:00:00Z",
+      "requisition_id": "DES-7",
+      "title": "Product Designer",
+      "company_name": "Example Labs",
+      "first_published": "2026-12-09T16:45:00Z",
+      "language": "en",
+      "application_deadline": null
+    }
+  ],
+  "meta": { "total": 4 }
+}

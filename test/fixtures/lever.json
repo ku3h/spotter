@@ -1,0 +1,57 @@
+[
+  {
+    "additionalPlain": "Synthetic closing note.",
+    "additional": "<div>Synthetic closing note.</div>",
+    "categories": {
+      "commitment": "Internship",
+      "department": "Engineering",
+      "location": "Denver, CO",
+      "team": "Platform",
+      "allLocations": ["Denver, CO", "New York, NY"]
+    },
+    "createdAt": 1797346800000,
+    "descriptionPlain": "Synthetic description.",
+    "description": "<div>Synthetic description.</div>",
+    "id": "3f9a2c1e-0000-4000-8000-000000000001",
+    "lists": [{ "text": "What you'll do", "content": "<li>Synthetic item</li>" }],
+    "text": "Software Engineer Intern (Summer 2027)",
+    "country": "US",
+    "workplaceType": "hybrid",
+    "opening": "",
+    "openingPlain": "",
+    "descriptionBody": "<div>Synthetic description.</div>",
+    "descriptionBodyPlain": "Synthetic description.",
+    "hostedUrl": "https://jobs.lever.co/examplelabs/3f9a2c1e-0000-4000-8000-000000000001",
+    "applyUrl": "https://jobs.lever.co/examplelabs/3f9a2c1e-0000-4000-8000-000000000001/apply"
+  },
+  {
+    "additionalPlain": "",
+    "additional": "",
+    "categories": { "commitment": "Full-time", "location": "Remote", "team": "Sales" },
+    "createdAt": 1796236200000,
+    "descriptionPlain": "Synthetic description.",
+    "description": "<div>Synthetic description.</div>",
+    "id": "3f9a2c1e-0000-4000-8000-000000000002",
+    "lists": [],
+    "text": "Account Executive",
+    "country": "us",
+    "workplaceType": "remote",
+    "hostedUrl": "https://jobs.lever.co/examplelabs/3f9a2c1e-0000-4000-8000-000000000002",
+    "applyUrl": "https://jobs.lever.co/examplelabs/3f9a2c1e-0000-4000-8000-000000000002/apply"
+  },
+  {
+    "categories": {},
+    "createdAt": "not a time",
+    "id": "3f9a2c1e-0000-4000-8000-000000000003",
+    "lists": [],
+    "text": "Office Coordinator",
+    "workplaceType": "unspecified",
+    "hostedUrl": "https://jobs.lever.co/examplelabs/3f9a2c1e-0000-4000-8000-000000000003"
+  },
+  {
+    "categories": { "commitment": "Internship" },
+    "createdAt": 1795165200000,
+    "id": "3f9a2c1e-0000-4000-8000-000000000004",
+    "text": "Posting with no link"
+  }
+]

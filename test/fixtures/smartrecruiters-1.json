@@ -1,0 +1,40 @@
+{
+  "offset": 0,
+  "limit": 100,
+  "totalFound": 102,
+  "content": [
+    {
+      "id": "744000000000001",
+      "name": "Software Engineering Intern - Summer 2027",
+      "uuid": "2f2d7a1e-0000-4000-8000-000000000001",
+      "jobAdId": "2f2d7a1e-0000-4000-8000-0000000000a1",
+      "defaultJobAd": true,
+      "refNumber": "REF001",
+      "company": { "identifier": "ExampleLabs", "name": "Example Labs" },
+      "releasedDate": "2026-12-16T14:03:11.000Z",
+      "location": { "city": "Chicago", "region": "IL", "country": "us", "remote": false, "hybrid": true, "latitude": "41.8781", "longitude": "-87.6298", "fullLocation": "Chicago, IL, United States" },
+      "industry": { "id": "computer_software", "label": "Computer Software" },
+      "department": { "id": "1001", "label": "Engineering" },
+      "function": { "id": "engineering", "label": "Engineering" },
+      "typeOfEmployment": { "id": "intern", "label": "Intern" },
+      "experienceLevel": { "id": "internship", "label": "Internship" },
+      "customField": [],
+      "visibility": "PUBLIC",
+      "ref": "https://api.smartrecruiters.com/v1/companies/ExampleLabs/postings/744000000000001",
+      "creator": { "name": "Synthetic Recruiter" },
+      "language": { "code": "en", "label": "English", "labelNative": "English (US)" }
+    },
+    {
+      "id": "744000000000002",
+      "name": "Field Sales Representative",
+      "company": { "identifier": "ExampleLabs", "name": "Example Labs" },
+      "releasedDate": "2026-12-10T09:00:00.000Z",
+      "location": { "city": "Milan", "country": "it", "remote": false, "hybrid": false, "fullLocation": "Milan, , Italy" },
+      "department": { "id": "1002", "label": "Sales" },
+      "function": { "id": "sales", "label": "Sales" },
+      "typeOfEmployment": { "id": "permanent", "label": "Full-time" },
+      "experienceLevel": { "id": "mid_senior_level", "label": "Mid-Senior Level" },
+      "ref": "https://api.smartrecruiters.com/v1/companies/ExampleLabs/postings/744000000000002"
+    }
+  ]
+}
