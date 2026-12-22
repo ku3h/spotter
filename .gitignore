@@ -1,0 +1,10 @@
+node_modules/
+.DS_Store
+
+# Your own settings and data stay on your machine.
+/spotter.config.json
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+/out/

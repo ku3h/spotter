@@ -1,0 +1,28 @@
+{
+  "name": "spotter",
+  "version": "0.1.0",
+  "description": "Watches company job boards and tells you the moment an internship you want opens.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc -p ."
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  },
+  "keywords": [
+    "internships",
+    "jobs",
+    "greenhouse",
+    "lever",
+    "ashby",
+    "cli"
+  ],
+  "author": "Kush Patel",
+  "license": "MIT",
+  "private": true
+}
