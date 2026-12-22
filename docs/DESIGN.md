@@ -40,7 +40,7 @@ data Spotter shares is titles, companies, places, dates and links).
 
 | Part | What it does | Status |
 |---|---|---|
-| Fetcher (`src/net`) | One HTTP client: a token bucket per host, a cap on requests in flight, retries with jittered backoff, `Retry-After`, conditional requests, timeouts | Planned |
+| Fetcher (`src/net`) | One HTTP client: a token bucket per host, a cap on requests in flight, retries with jittered backoff, `Retry-After`, conditional requests, timeouts | Done |
 | Adapters (`src/boards`) | Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Recruitee → one `Posting` shape; board links pasted from a careers page are recognised | Planned |
 | Tracker (`src/track`) | Compares a fresh listing with what's stored: new, changed (which fields), unchanged, missing, closed after two misses in a row, reopened | Planned |
 | Store (`src/store`) | SQLite (Node's built-in `node:sqlite`): boards, postings with first/last seen, events, every fetch with its cost | Planned |
