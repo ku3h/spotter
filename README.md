@@ -1,5 +1,7 @@
 # Spotter
 
+[![CI](https://github.com/ku3h/spotter/actions/workflows/ci.yml/badge.svg)](https://github.com/ku3h/spotter/actions/workflows/ci.yml)
+
 Watches company job boards and tells you the moment an internship you want opens.
 
 In racing, the spotter stands above the track and radios the driver the second something changes. Spotter does that for job hunting. Internships fill fast and the first applications get read first, but keeping up means checking dozens of careers pages by hand every day, and job-site alerts arrive late and miss most companies. Spotter checks them all for you in about a second and keeps a record of every job it has ever seen.
@@ -95,7 +97,7 @@ The design, with what each system's API looks like and what that means for polli
 npm test
 ```
 
-That runs the unit tests and an end-to-end run of the real command against a local server that answers like Greenhouse and Lever. `SPOTTER_LIVE=1 npm test` also reads one real board on each system, to catch a system changing its format. `npm run typecheck` checks the types, after `npm install` fetches TypeScript and Node's type definitions (the only dependencies, and only for development).
+That runs the unit tests and an end-to-end run of the real command against a local server that answers like Greenhouse and Lever. GitHub Actions runs them on Node 24 and 26 for every push. `SPOTTER_LIVE=1 npm test` also reads one real board on each system, to catch a system changing its format. `npm run typecheck` checks the types, after `npm install` fetches TypeScript and Node's type definitions (the only dependencies, and only for development).
 
 ## License
 
