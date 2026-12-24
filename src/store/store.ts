@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
 import type { ListResult } from '../boards/adapter.ts';
 import { displayName } from '../boards/index.ts';
+import { normalise, RULES_VERSION, type Normalised, type Role, type Season } from '../normalise/index.ts';
 import { diff, type Diff, type Known } from '../track/diff.ts';
 import type { Ats, BoardRef, Posting, Workplace } from '../types.ts';
 import { MIGRATIONS } from './schema.ts';
@@ -23,8 +24,8 @@ export interface Board extends BoardRef {
   open: number;
 }
 
-/** A posting as stored, with where it came from and Spotter's own times. */
-export interface StoredPosting extends Posting {
+/** A posting as stored, with where it came from, Spotter's own times and what it read from it. */
+export interface StoredPosting extends Posting, Normalised {
   board: BoardRef;
   /** The board's name, or one made from its token when it has none. */
   company: string;
@@ -52,6 +53,16 @@ export interface PostingQuery {
    * common ending ("intern" finds Intern, Interns and Internship, but not International).
    */
   search?: string;
+  /** Only internships. */
+  internships?: boolean;
+  /** Only this season, this year, or both. */
+  season?: Season | null;
+  seasonYear?: number | null;
+  role?: Role;
+  /** Only postings in one of these places, as keys from `whereKeys` ("c:us", "t:new york"). */
+  where?: string[];
+  /** Only postings that offer remote work. */
+  remote?: boolean;
   limit?: number;
 }
 
@@ -78,6 +89,7 @@ export class Store {
     this.db = new DatabaseSync(path);
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
     migrate(this.db);
+    this.#renormalise();
   }
 
   close(): void {
@@ -131,7 +143,12 @@ export class Store {
   /** What's known about each of a board's postings, by id. */
   known(boardId: number): Map<string, Known> {
     const rows = this.#all('SELECT * FROM postings WHERE board_id = $boardId', { boardId });
-    return new Map(rows.map((row) => [String(row.posting_id), { posting: toPosting(row), closed: row.closed_at !== null, misses: Number(row.misses) }]));
+    return new Map(
+      rows.map((row) => [
+        String(row.posting_id),
+        { posting: toPosting(row), closed: row.closed_at !== null, misses: Number(row.misses), firstSeenAt: String(row.first_seen_at) },
+      ]),
+    );
   }
 
   /**
@@ -165,9 +182,10 @@ export class Store {
         if (fetched.kind === 'unchanged') {
           this.#run('UPDATE postings SET last_seen_at = $at WHERE board_id = $boardId AND closed_at IS NULL AND misses = 0', { at, boardId });
         } else {
-          for (const posting of changes.added) this.#upsert(boardId, posting, at, firstLook);
-          for (const { posting } of [...changes.reopened, ...changes.changed]) this.#upsert(boardId, posting, at, false);
-          for (const posting of changes.same) this.#upsert(boardId, posting, at, false);
+          const seen = (id: string) => known.get(id)?.firstSeenAt ?? at;
+          for (const posting of changes.added) this.#upsert(boardId, posting, at, firstLook, at);
+          for (const { posting } of [...changes.reopened, ...changes.changed]) this.#upsert(boardId, posting, at, false, seen(posting.id));
+          for (const posting of changes.same) this.#upsert(boardId, posting, at, false, seen(posting.id));
         }
         for (const { id, misses } of changes.missing) {
           this.#run('UPDATE postings SET misses = $misses, missing_since = coalesce(missing_since, $at) WHERE board_id = $boardId AND posting_id = $id', { misses, at, boardId, id });
@@ -245,6 +263,24 @@ export class Store {
       params.seenSince = query.seenSince;
     }
     if (query.freshOnly) where.push('p.baseline = 0');
+    if (query.internships) where.push('p.internship = 1');
+    if (query.season) {
+      where.push('p.season = $season');
+      params.season = query.season;
+    }
+    if (query.seasonYear) {
+      where.push('p.season_year = $seasonYear');
+      params.seasonYear = query.seasonYear;
+    }
+    if (query.role) {
+      where.push('p.role = $role');
+      params.role = query.role;
+    }
+    if (query.remote) where.push('p.remote = 1');
+    if (query.where?.length) {
+      where.push(`(${query.where.map((_, i) => `p.place_keys LIKE $place${i} ESCAPE '\\'`).join(' OR ')})`);
+      query.where.forEach((key, i) => (params[`place${i}`] = `%|${key.replace(/[\\%_]/g, (c) => `\\${c}`)}|%`));
+    }
     const words = (query.search ?? '').split(/\s+/).filter(Boolean);
     words.forEach((word, i) => {
       const like = `$w${i}`;
@@ -293,17 +329,18 @@ export class Store {
 
   // Internals
 
-  #upsert(boardId: number, p: Posting, at: string, baseline: boolean): void {
+  #upsert(boardId: number, p: Posting, at: string, baseline: boolean, firstSeenAt: string): void {
     this.#run(
       `INSERT INTO postings (board_id, posting_id, title, url, locations, workplace, department, team, employment, level, country,
-                             published_at, updated_at, first_seen_at, last_seen_at, baseline)
+                             published_at, updated_at, first_seen_at, last_seen_at, baseline, ${NORMALISED_COLUMNS})
        VALUES ($boardId, $id, $title, $url, $locations, $workplace, $department, $team, $employment, $level, $country,
-               $publishedAt, $updatedAt, $at, $at, $baseline)
+               $publishedAt, $updatedAt, $at, $at, $baseline, ${NORMALISED_VALUES})
        ON CONFLICT (board_id, posting_id) DO UPDATE SET
          title = excluded.title, url = excluded.url, locations = excluded.locations, workplace = excluded.workplace,
          department = excluded.department, team = excluded.team, employment = excluded.employment, level = excluded.level,
          country = excluded.country, published_at = excluded.published_at, updated_at = excluded.updated_at,
-         last_seen_at = excluded.last_seen_at, missing_since = NULL, misses = 0, closed_at = NULL`,
+         last_seen_at = excluded.last_seen_at, missing_since = NULL, misses = 0, closed_at = NULL,
+         ${NORMALISED_UPDATE}`,
       {
         boardId,
         id: p.id,
@@ -320,8 +357,24 @@ export class Store {
         updatedAt: p.updatedAt,
         at,
         baseline: baseline ? 1 : 0,
+        ...normalisedParams(p, firstSeenAt),
       },
     );
+  }
+
+  /** Reads again every posting read by older rules (or none, before there were any), in one transaction. */
+  #renormalise(): void {
+    const stale = this.#all('SELECT * FROM postings WHERE rules < $version', { version: RULES_VERSION });
+    if (stale.length === 0) return;
+    this.transaction(() => {
+      for (const row of stale) {
+        this.#run(
+          `UPDATE postings SET ${NORMALISED_UPDATE.replace(/excluded\.(\w+)/g, (_, column: string) => `$${camel(column)}`)}
+           WHERE board_id = $boardId AND posting_id = $id`,
+          { boardId: Number(row.board_id), id: String(row.posting_id), ...normalisedParams(toPosting(row), String(row.first_seen_at)) },
+        );
+      }
+    });
   }
 
   #event(boardId: number, postingId: string, kind: EventRow['kind'], at: string, detail: object | null): void {
@@ -362,6 +415,28 @@ const BOARD_SELECT = `
 
 const POSTING_SELECT = `
   SELECT p.*, b.ats, b.token, b.name FROM postings p JOIN boards b ON b.id = p.board_id`;
+
+const NORMALISED = ['internship', 'internship_why', 'season', 'season_year', 'season_guessed', 'role', 'remote', 'countries', 'place_keys', 'rules'];
+const camel = (column: string) => column.replace(/_(\w)/g, (_, c: string) => c.toUpperCase());
+const NORMALISED_COLUMNS = NORMALISED.join(', ');
+const NORMALISED_VALUES = NORMALISED.map((c) => `$${camel(c)}`).join(', ');
+const NORMALISED_UPDATE = NORMALISED.map((c) => `${c} = excluded.${c}`).join(', ');
+
+function normalisedParams(p: Posting, firstSeenAt: string): Record<string, string | number | null> {
+  const n = normalise(p, firstSeenAt);
+  return {
+    internship: n.internship ? 1 : 0,
+    internshipWhy: n.internshipWhy,
+    season: n.season,
+    seasonYear: n.seasonYear,
+    seasonGuessed: n.seasonGuessed ? 1 : 0,
+    role: n.role,
+    remote: n.remote ? 1 : 0,
+    countries: n.countries.join(' '),
+    placeKeys: n.placeKeys.length ? `|${n.placeKeys.join('|')}|` : '',
+    rules: RULES_VERSION,
+  };
+}
 
 function migrate(db: DatabaseSync): void {
   const version = Number((db.prepare('PRAGMA user_version').get() as Row | undefined)?.user_version ?? 0);
@@ -432,5 +507,13 @@ function toStoredPosting(row: Row): StoredPosting {
     lastSeenAt: String(row.last_seen_at),
     closedAt: text(row.closed_at),
     baseline: Number(row.baseline) === 1,
+    internship: Number(row.internship) === 1,
+    internshipWhy: text(row.internship_why),
+    season: text(row.season) as Season | null,
+    seasonYear: row.season_year === null || row.season_year === undefined ? null : Number(row.season_year),
+    seasonGuessed: Number(row.season_guessed) === 1,
+    role: (text(row.role) ?? 'other') as Role,
+    remote: Number(row.remote) === 1,
+    countries: String(row.countries ?? '').split(' ').filter(Boolean),
   };
 }

@@ -27,6 +27,8 @@ export interface Known {
   closed: boolean;
   /** Fetches in a row the posting has been missing from: 0 when it was listed last time. */
   misses: number;
+  /** When Spotter first saw it. */
+  firstSeenAt?: string;
 }
 
 export interface Diff {

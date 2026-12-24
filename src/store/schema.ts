@@ -89,4 +89,23 @@ export const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX fetches_by_board ON fetches (board_id, at);
   `,
+  `
+  -- What Spotter reads from each posting (src/normalise), and which version of its rules did the reading: a newer
+  -- Spotter reads old postings again when its rules change.
+  ALTER TABLE postings ADD COLUMN internship     INTEGER NOT NULL DEFAULT 0;
+  -- What made it one: the title's words or the board's label.
+  ALTER TABLE postings ADD COLUMN internship_why TEXT;
+  ALTER TABLE postings ADD COLUMN season         TEXT;
+  ALTER TABLE postings ADD COLUMN season_year    INTEGER;
+  -- 1 when the year wasn't written and was worked out from when the job was posted.
+  ALTER TABLE postings ADD COLUMN season_guessed INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE postings ADD COLUMN role           TEXT;
+  ALTER TABLE postings ADD COLUMN remote         INTEGER NOT NULL DEFAULT 0;
+  -- ISO country codes, separated by spaces: "US CA".
+  ALTER TABLE postings ADD COLUMN countries      TEXT NOT NULL DEFAULT '';
+  -- What --where matches, as |key|key|: "|c:us|r:us-ny|t:new york|".
+  ALTER TABLE postings ADD COLUMN place_keys     TEXT NOT NULL DEFAULT '';
+  ALTER TABLE postings ADD COLUMN rules          INTEGER NOT NULL DEFAULT 0;
+  CREATE INDEX postings_internships ON postings (internship, closed_at);
+  `,
 ];

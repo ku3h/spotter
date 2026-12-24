@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { checkBoard } from '../../src/check.ts';
+import { RULES_VERSION } from '../../src/normalise/index.ts';
+import { MIGRATIONS } from '../../src/store/schema.ts';
 import { Store, type Board, type Fetched } from '../../src/store/store.ts';
 import type { BoardRef, Posting } from '../../src/types.ts';
 import { fakeHttp, fixture, posting } from '../helpers.ts';
@@ -174,13 +176,88 @@ describe('Store', () => {
       const path = join(dir, 'spotter.db');
       new Store(path).close();
       const raw = new DatabaseSync(path);
-      assert.equal(raw.prepare('PRAGMA user_version').get()?.user_version, 1);
+      assert.equal(raw.prepare('PRAGMA user_version').get()?.user_version, MIGRATIONS.length);
       raw.exec('PRAGMA user_version = 99');
       raw.close();
       assert.throws(() => new Store(path), /made by a newer Spotter/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('reads the postings in a database made before it read postings, and again whenever its rules change', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'spotter-'));
+    try {
+      const path = join(dir, 'spotter.db');
+      const raw = new DatabaseSync(path);
+      raw.exec(MIGRATIONS[0] ?? '');
+      raw.exec('PRAGMA user_version = 1');
+      raw.exec(`INSERT INTO boards (id, ats, token, added_at) VALUES (1, 'greenhouse', 'examplelabs', '2026-12-01T00:00:00.000Z')`);
+      raw.exec(`INSERT INTO postings (board_id, posting_id, title, url, locations, first_seen_at, last_seen_at, baseline)
+                VALUES (1, 'a', 'Robotics Co-op (Fall 2027)', 'https://example.test/a', '["Toronto, ON"]', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z', 1)`);
+      raw.close();
+
+      const read = () => {
+        const store = new Store(path);
+        const [p] = store.postings();
+        store.close();
+        return p;
+      };
+      const p = read();
+      assert.deepEqual(
+        [p?.internship, p?.season, p?.seasonYear, p?.role, p?.countries],
+        [true, 'fall', 2027, 'hardware', ['CA']],
+      );
+
+      // Pretend an older Spotter's rules filled this row in, and got it wrong.
+      const db = new DatabaseSync(path);
+      db.exec(`UPDATE postings SET internship = 0, season = NULL, role = 'other', rules = ${RULES_VERSION - 1}`);
+      db.close();
+      assert.equal(read()?.internship, true);
+      const after = new DatabaseSync(path);
+      assert.equal(after.prepare('SELECT rules FROM postings').get()?.rules, RULES_VERSION);
+      after.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('stores what it reads from each posting, and filters by it', () => {
+    const { store, record } = setup();
+    record(
+      ok([
+        posting('a', { title: 'Software Engineer Intern, Summer 2027', locations: ['Denver, CO'] }),
+        posting('b', { title: 'Product Designer', locations: ['London'], workplace: 'remote' }),
+        posting('c', { title: 'Data Analyst', employment: 'Internship', locations: ['Toronto, ON', 'Remote - Canada'] }),
+        posting('d', { title: 'Senior Data Engineer', locations: ['Austin, TX'], department: 'Data Platform' }),
+      ]),
+      '2026-12-01T10:00:00.000Z',
+    );
+    const a = store.postings({ internships: true, search: 'software' })[0];
+    assert.deepEqual(
+      [a?.internship, a?.internshipWhy, a?.season, a?.seasonYear, a?.seasonGuessed, a?.role, a?.remote, a?.countries],
+      [true, 'title: "intern"', 'summer', 2027, false, 'software', false, ['US']],
+    );
+    const ids = (query: Parameters<Store['postings']>[0]) => store.postings(query).map((p) => p.id).sort();
+    assert.deepEqual(ids({ internships: true }), ['a', 'c']);
+    assert.deepEqual(ids({ season: 'summer' }), ['a']);
+    assert.deepEqual(ids({ seasonYear: 2027 }), ['a']);
+    assert.deepEqual(ids({ role: 'data' }), ['c', 'd']);
+    assert.deepEqual(ids({ remote: true }), ['b', 'c']);
+    assert.deepEqual(ids({ where: ['c:ca'] }), ['c']);
+    assert.deepEqual(ids({ where: ['r:us-co', 't:austin'] }), ['a', 'd']);
+    assert.deepEqual(ids({ where: ['c:us'], internships: true }), ['a']);
+    assert.deepEqual(ids({ where: ['%'] }), [], 'a key is matched as written, not as a pattern');
+    assert.deepEqual(ids({ where: ['c:u_'] }), []);
+  });
+
+  it('works out a guessed year from when it first saw the job, not from the latest check', () => {
+    const { store, record } = setup();
+    record(ok([posting('a', { title: 'Summer Intern' })]), '2026-12-01T10:00:00.000Z');
+    // Seen again in June: still the summer of 2027, not 2028.
+    record(ok([posting('a', { title: 'Summer Intern', team: 'Platform' })]), '2027-06-15T10:00:00.000Z');
+    const [p] = store.postings();
+    assert.deepEqual([p?.season, p?.seasonYear, p?.seasonGuessed, p?.team], ['summer', 2027, true, 'Platform']);
   });
 });
 
