@@ -104,7 +104,7 @@ describe('spotter, end to end', () => {
     greenhouseVersion++;
     const { stdout } = await spotter('check', 'greenhouse:examplelabs');
     assert.match(stdout, /greenhouse:examplelabs\s+\+1 new/);
-    assert.match(stdout, /1 new job\n {2}Platform Engineering Intern\n {4}Example Labs · New York, NY · hybrid\n {4}https:\/\/job-boards\.greenhouse\.io\/examplelabs\/jobs\/7100009/);
+    assert.match(stdout, /1 new job\n {2}Platform Engineering Intern\n {4}Example Labs · New York, NY · hybrid · Internship\n {4}https:\/\/job-boards\.greenhouse\.io\/examplelabs\/jobs\/7100009/);
   });
 
   it('closes a job once it has been gone for two checks in a row', async () => {
@@ -114,12 +114,31 @@ describe('spotter, end to end', () => {
 
   it('lists jobs that match, marking ones that opened since the board was added', async () => {
     const { stdout } = await spotter('postings', 'intern');
-    assert.match(stdout, /^NEW Platform Engineering Intern\s+just now\n {2}Example Labs · New York, NY · hybrid\n/);
-    assert.match(stdout, /Software Engineer Intern \(Summer 2027\)/);
+    assert.match(stdout, /^NEW Platform Engineering Intern\s+just now\n {2}Example Labs · New York, NY · hybrid · Internship\n/);
+    assert.match(stdout, /Software Engineer Intern \(Summer 2027\)\s+\w+ \d+\n {2}Examplelabs · Denver, CO \+1 · hybrid · Summer 2027 internship\n/);
     assert.doesNotMatch(stdout, /Account Executive/);
 
     const fresh = JSON.parse((await spotter('postings', '--new', '--json')).stdout) as { title: string; baseline: boolean }[];
     assert.deepEqual(fresh.map((p) => p.title), ['Platform Engineering Intern']);
+  });
+
+  it('narrows the list to internships, by term, kind of work and place', async () => {
+    const titles = async (...args: string[]) => (JSON.parse((await spotter('postings', '--json', ...args)).stdout) as { title: string }[]).map((p) => p.title).sort();
+    assert.deepEqual(await titles('--interns'), ['Platform Engineering Intern', 'Software Engineer Intern (Summer 2027)', 'Software Engineering Intern, Summer 2027']);
+    assert.deepEqual(await titles('--interns', '--season', 'summer 2027'), ['Software Engineer Intern (Summer 2027)', 'Software Engineering Intern, Summer 2027']);
+    assert.deepEqual(await titles('--season', 'fall'), []);
+    assert.deepEqual(await titles('--where', 'colorado'), ['Software Engineer Intern (Summer 2027)']);
+    assert.deepEqual(await titles('--where', 'Denver'), ['Software Engineer Intern (Summer 2027)']);
+    assert.deepEqual(await titles('--where', 'UK'), ['Product Designer']);
+    assert.deepEqual(await titles('--role', 'design'), ['Product Designer']);
+    assert.deepEqual(await titles('--remote'), ['Account Executive']);
+
+    const [job] = JSON.parse((await spotter('postings', '--json', '--where', 'Colorado')).stdout) as Record<string, unknown>[];
+    assert.ok(job);
+    assert.deepEqual(
+      [job.internship, job.internshipWhy, job.season, job.seasonYear, job.seasonGuessed, job.role, job.remote, job.countries],
+      [true, 'title: "intern"', 'summer', 2027, false, 'software', false, ['US']],
+    );
   });
 
   it('shows each board and how it is doing', async () => {
@@ -142,6 +161,25 @@ describe('spotter, end to end', () => {
     const unknown = await spotter('check', 'workable:elsewhere');
     assert.equal(unknown.code, 2);
     assert.match(unknown.stderr, /you aren't watching workable:elsewhere/);
+    const season = await spotter('postings', '--season', 'someday');
+    assert.equal(season.code, 2);
+    assert.match(season.stderr, /--season needs a season, a year or both, like summer, 2027 or "summer 2027", not "someday"/);
+    const role = await spotter('postings', '--role', 'chef');
+    assert.equal(role.code, 2);
+    assert.match(role.stderr, /--role needs one of software, ml, data/);
+  });
+
+  it('reports only the new internships with --interns', async () => {
+    greenhouseJobs = [
+      ...greenhouseJobs,
+      { ...greenhouse.jobs[0], id: 7100010, title: 'Staff Platform Engineer', absolute_url: 'https://job-boards.greenhouse.io/examplelabs/jobs/7100010' },
+      { ...greenhouse.jobs[0], id: 7100011, title: 'Robotics Co-op (Fall 2027)', absolute_url: 'https://job-boards.greenhouse.io/examplelabs/jobs/7100011' },
+    ];
+    greenhouseVersion++;
+    const { stdout } = await spotter('check', '--interns', 'greenhouse:examplelabs');
+    assert.match(stdout, /greenhouse:examplelabs\s+\+2 new/);
+    assert.match(stdout, /\n1 new internship\n {2}Robotics Co-op \(Fall 2027\)\n {4}Example Labs · New York, NY · hybrid · Fall 2027 internship\n/);
+    assert.doesNotMatch(stdout, /Staff Platform Engineer/);
   });
 
   it('stops watching a board', async () => {

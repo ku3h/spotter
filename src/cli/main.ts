@@ -5,6 +5,7 @@ import { parseArgs, styleText } from 'node:util';
 import { ADAPTERS, boardKey, displayName, parseBoard } from '../boards/index.ts';
 import { checkBoards, type Checked } from '../check.ts';
 import { createHttp, type Http } from '../net/http.ts';
+import { normalise, parseRole, parseSeason, ROLES, termLabel, whereKeys, type Normalised, type Role } from '../normalise/index.ts';
 import { Store, type Board, type StoredPosting } from '../store/store.ts';
 import { ATS_NAMES, type BoardRef } from '../types.ts';
 import { ago, columns, duration, fit, humanize, parseAge, places, plural, size } from './format.ts';
@@ -12,6 +13,11 @@ import { ago, columns, duration, fit, humanize, parseAge, places, plural, size }
 const OPTIONS = {
   db: { type: 'string' },
   name: { type: 'string' },
+  interns: { type: 'boolean' },
+  season: { type: 'string' },
+  role: { type: 'string' },
+  where: { type: 'string' },
+  remote: { type: 'boolean' },
   new: { type: 'boolean' },
   since: { type: 'string' },
   board: { type: 'string' },
@@ -36,6 +42,12 @@ Spotter reads ${ATS_NAMES.join(', ')}.
 
 Options
   --name <name>     add: what to call the company
+  --interns         postings, check: only internships
+  --season <term>   postings: only this term, like summer, 2027 or "summer 2027"
+  --role <role>     postings: only this kind of work: ${ROLES.slice(0, 6).join(', ')},
+                    ${ROLES.slice(6).join(', ')}
+  --where <place>   postings: only jobs in this country, state or city (US, California, Toronto)
+  --remote          postings: only jobs that offer remote work
   --new             postings: only jobs that opened after their board was added
   --since <age>     postings: only jobs first seen within 30m, 12h, 7d...
   --board <board>   postings: only this board's jobs
@@ -48,8 +60,8 @@ Options
 
 Examples
   spotter add greenhouse:airbnb https://jobs.lever.co/palantir
-  spotter check
-  spotter postings intern --since 24h
+  spotter check --interns
+  spotter postings --interns --season "summer 2027" --where US --role software
 `;
 
 /** A mistake in how Spotter was called: reported with a hint, exit code 2. */
@@ -94,7 +106,7 @@ export async function main(argv: string[]): Promise<number> {
       case 'boards':
         return boards(store, values);
       case 'check':
-        return await check(store, http(), args);
+        return await check(store, http(), args, values);
       case 'postings':
       case 'jobs':
         return postings(store, args, values);
@@ -181,7 +193,7 @@ function boards(store: Store, values: Values): number {
   return 0;
 }
 
-async function check(store: Store, http: Http, args: string[]): Promise<number> {
+async function check(store: Store, http: Http, args: string[], values: Values): Promise<number> {
   const targets = args.length > 0 ? args.map((arg) => watched(store, arg)) : store.boards();
   if (targets.length === 0) {
     out('No boards yet. Add one with: spotter add greenhouse:airbnb');
@@ -191,15 +203,20 @@ async function check(store: Store, http: Http, args: string[]): Promise<number> 
   const width = Math.max(...targets.map((b) => boardKey(b).length));
   const results = await checkBoards(store, http, targets, (c) => out(`${boardKey(c.board).padEnd(width + 2)}${outcome(c)}`));
 
-  const opened = results.flatMap((c) =>
-    c.firstLook || !c.diff ? [] : [...c.diff.added, ...c.diff.reopened.map((r) => r.posting)].map((p) => ({ board: c.board, posting: p })),
-  );
+  const now = new Date().toISOString();
+  const opened = results
+    .flatMap((c) =>
+      c.firstLook || !c.diff
+        ? []
+        : [...c.diff.added, ...c.diff.reopened.map((r) => r.posting)].map((p) => ({ board: c.board, posting: p, read: normalise(p, now) })),
+    )
+    .filter((o) => !values.interns || o.read.internship);
   if (opened.length > 0) {
     out();
-    out(paint('bold', `${plural(opened.length, 'new job')}`));
-    for (const { board: b, posting: p } of opened) {
+    out(paint('bold', `${plural(opened.length, values.interns ? 'new internship' : 'new job')}`));
+    for (const { board: b, posting: p, read } of opened) {
       out(`  ${p.title}`);
-      out(`    ${paint('dim', details(displayName(b.name, b.token), p.locations, p.workplace, p.employment))}`);
+      out(`    ${paint('dim', details(displayName(b.name, b.token), { ...p, ...read }))}`);
       out(`    ${paint('dim', p.url)}`);
     }
   }
@@ -232,12 +249,29 @@ function postings(store: Store, args: string[], values: Values): number {
     if (age === null) throw new UsageError(`--since needs an age like 30m, 12h or 7d, not "${values.since}"`);
     seenSince = new Date(Date.now() - age).toISOString();
   }
+  let season: ReturnType<typeof parseSeason> = null;
+  if (values.season !== undefined) {
+    season = parseSeason(values.season);
+    if (!season) throw new UsageError(`--season needs a season, a year or both, like summer, 2027 or "summer 2027", not "${values.season}"`);
+  }
+  let role: Role | undefined;
+  if (values.role !== undefined) {
+    role = parseRole(values.role) ?? undefined;
+    if (!role) throw new UsageError(`--role needs one of ${ROLES.join(', ')}, not "${values.role}"`);
+  }
+  if (values.where !== undefined && !values.where.trim()) throw new UsageError('--where needs a place, like US, California or "New York"');
   const rows = store.postings({
     board: values.board === undefined ? undefined : board(values.board),
     includeClosed: values.closed,
     freshOnly: values.new,
     seenSince,
     search: args.join(' '),
+    internships: values.interns,
+    season: season?.season,
+    seasonYear: season?.year,
+    role,
+    where: values.where === undefined ? undefined : whereKeys(values.where),
+    remote: values.remote,
     limit: limit + 1,
   });
   const shown = rows.slice(0, limit);
@@ -257,7 +291,7 @@ function postings(store: Store, args: string[], values: Values): number {
     const badge = isNew(p, now) ? `${paint(['bold', 'green'], 'NEW')} ` : '';
     const title = fit(p.title, width - when.length - (badge ? 6 : 2));
     out(`${badge}${paint('bold', title)}${' '.repeat(Math.max(2, width - title.length - when.length - (badge ? 4 : 0)))}${paint('dim', when)}`);
-    out(`  ${details(p.company, p.locations, p.workplace, p.employment)}${p.closedAt ? paint('yellow', ` · closed ${ago(p.closedAt, now)}`) : ''}`);
+    out(`  ${details(p.company, p)}${p.closedAt ? paint('yellow', ` · closed ${ago(p.closedAt, now)}`) : ''}`);
     out(`  ${paint('dim', p.url)}`);
   });
   if (rows.length > limit) {
@@ -324,8 +358,19 @@ function outcome(c: Checked): string {
   }
 }
 
-function details(company: string, locations: readonly string[], workplace: string | null, employment: string | null): string {
-  return [company, places(locations), workplace, employment && humanize(employment)].filter(Boolean).join(' · ');
+type Described = Pick<StoredPosting, 'locations' | 'workplace' | 'employment'> & Pick<Normalised, 'internship' | 'season' | 'seasonYear' | 'seasonGuessed'>;
+
+function details(company: string, p: Described): string {
+  return [company, places(p.locations), p.workplace, kind(p)].filter(Boolean).join(' · ');
+}
+
+/** "Summer 2027 internship", "Internship", or the board's own word for the job. */
+function kind(p: Described): string | null {
+  if (p.internship) {
+    const term = termLabel({ season: p.season, year: p.seasonYear, guessed: p.seasonGuessed });
+    return term ? `${term} internship` : 'Internship';
+  }
+  return p.employment ? humanize(p.employment) : null;
 }
 
 /** When the board says it was posted, or when Spotter first saw it. */
