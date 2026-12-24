@@ -167,6 +167,23 @@ the same measurements for your own database.
   would close every posting and then reopen them all once fixed. SmartRecruiters' pages are capped at 20,000 jobs
   and checked for repeats, for the same reason.
 
+## What a board can't do
+
+A board is someone else's server, and Spotter prints what it sends in your terminal. So:
+
+- **Nothing it sends acts on the terminal.** Control characters and direction overrides are dropped from every
+  piece of text as it's read, and again as it's printed (a database saved by an older Spotter can still hold
+  them). Printed as they are, `ESC [2J` clears the screen, `ESC ]52` writes to the clipboard in some terminals,
+  `ESC ]8` shows a link as other text, and U+202E makes `txt.exe` read as `exe.txt`. An answer that isn't JSON is
+  quoted in the error the same way.
+- **Only links people can open.** A posting's link has to be http or https; one that isn't, like `javascript:`,
+  drops the posting, as a missing link always has.
+- **No answer bigger than 64 MB.** The body is read a piece at a time and given up on past the limit, after
+  decompression, so a small gzip file that unpacks to gigabytes can't fill the memory. A `Content-Length` over the
+  limit is refused before anything is read.
+- **Board names can't steer requests.** Each system's names are checked against what it allows (letters, digits
+  and a few marks) and escaped in the address, so a pasted link can't add a path, a query or another host.
+
 ## Testing
 
 - Every adapter is a pure function from a response to postings, tested against hand-written fixtures in each
@@ -177,4 +194,11 @@ the same measurements for your own database.
 - The normaliser is tested with made-up titles and places in the shapes real boards use, and measured on real
   ones with `npm run evaluate` (see "How well it reads").
 - The CLI is tested end to end against a local server that behaves like the job boards.
+- Hostile input has its own tests. Every adapter reads its fixture with random values swapped for hostile ones
+  (escape codes, script links, wrong types, 5,000-character strings) and must keep its text printable and its
+  links openable, or fail only as a format change. Titles built to slow a regular expression must read in under
+  half a second. Pasted board names must never send a request anywhere but the system's own API. Answers that
+  never end, say up front they're too big, or unpack from a 32 KB gzip file to 32 MB must be cut off at the limit.
+  And the real command, against a board whose titles, places and company name are full of escape codes, must
+  print none of them. Run with a fixed seed, so a failure repeats; `SPOTTER_FUZZ=5000 npm test` runs longer.
 - `SPOTTER_LIVE=1 npm test` also reads one real board per system, to catch a system changing its format.
