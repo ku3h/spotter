@@ -20,6 +20,11 @@ export interface HttpOptions {
   retries?: number;
   /** The longest `Retry-After` worth waiting for; a board asking for more is left for later. */
   maxRetryAfterMs?: number;
+  /**
+   * The most bytes an answer may hold, after decompression. The largest real boards send a few megabytes; this
+   * stops a broken or hostile one, or a small gzip file that unpacks to gigabytes, from filling the memory.
+   */
+  maxBytes?: number;
   /** For tests: where requests go and how time passes. */
   fetch?: typeof globalThis.fetch;
   clock?: Clock;
@@ -59,6 +64,7 @@ export class HttpError extends Error {
 }
 
 export const DEFAULT_USER_AGENT = 'spotter/0.1';
+export const MAX_BYTES = 64 * 1024 * 1024;
 
 /** Worth another try: the request may well succeed in a moment. */
 const RETRYABLE = new Set([408, 425, 429, 500, 502, 503, 504]);
@@ -76,6 +82,7 @@ export function createHttp(options: HttpOptions = {}): Http {
     timeoutMs = 20_000,
     retries = 3,
     maxRetryAfterMs = 60_000,
+    maxBytes = MAX_BYTES,
     fetch: send = globalThis.fetch,
     clock = realClock,
     random = Math.random,
@@ -112,7 +119,7 @@ export function createHttp(options: HttpOptions = {}): Http {
         const status = res.status;
         const answer = res.ok || ANSWERS.has(status);
         if (answer || !RETRYABLE.has(status) || attempt > retries) {
-          const raw = new Uint8Array(await res.arrayBuffer());
+          const raw = await readAtMost(res, maxBytes, address);
           const done = { etag: res.headers.get('etag'), bytes: raw.byteLength, ms: clock.now() - started, attempts: attempt };
           if (res.ok) return { status, body: parseJson(raw, address), ...done };
           if (answer) return { status, body: null, ...done };
@@ -139,6 +146,38 @@ export function createHttp(options: HttpOptions = {}): Http {
   }
 
   return { getJson };
+}
+
+/** The body, read a piece at a time and given up on as soon as it passes `limit` bytes. */
+async function readAtMost(res: Response, limit: number, url: string): Promise<Uint8Array> {
+  const tooBig = () => new HttpError(`GET ${url}: the answer is bigger than ${Math.round(limit / 1048576)} MB`, url, res.status);
+  // Only a hint, since a gzipped answer says its compressed size, but it saves reading what's plainly too big.
+  if (Number(res.headers.get('content-length')) > limit) {
+    await res.body?.cancel();
+    throw tooBig();
+  }
+  if (!res.body) return new Uint8Array(0);
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const chunk: Uint8Array = value;
+    total += chunk.byteLength;
+    if (total > limit) {
+      await reader.cancel(); // nothing more is downloaded
+      throw tooBig();
+    }
+    chunks.push(chunk);
+  }
+  const raw = new Uint8Array(total);
+  let at = 0;
+  for (const chunk of chunks) {
+    raw.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return raw;
 }
 
 function parseJson(raw: Uint8Array, url: string): unknown {
