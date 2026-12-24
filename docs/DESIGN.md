@@ -31,9 +31,9 @@ data Spotter shares is titles, companies, places, dates and links).
 
 ```
  registry ─► scheduler ─► fetcher ─► adapter ─► normaliser ─► tracker ─► store
- (boards)    (who's due)   (polite    (six job    (role, level,  (new,       (SQLite)
-                            HTTP)      systems)    season, place) changed,       │
-                                                                  closed)        ▼
+ (boards)    (who's due)   (polite    (six job    (internship,   (new,       (SQLite)
+                            HTTP)      systems)    term, role,    changed,       │
+                                                   place)         closed)        ▼
                                                      matcher ─► notifier    CLI, dashboard,
                                                      (your profile) (Mac, phone) insights, export
 ```
@@ -45,8 +45,8 @@ data Spotter shares is titles, companies, places, dates and links).
 | Tracker (`src/track`) | Compares a fresh listing with what's stored: new, changed (which fields), unchanged, missing, closed after two misses in a row, reopened | Done |
 | Store (`src/store`) | SQLite (Node's built-in `node:sqlite`): boards, postings with first/last seen, events, every fetch with its cost | Done |
 | CLI (`bin/spotter.ts`) | Add and remove boards, check them, list boards and search postings, with JSON output for scripts | Done |
-| Normaliser | Is it an internship, which season ("Summer 2027"), which kind of role, where (city, country, remote) | Next |
-| Classifier | A title classifier trained on boards that label their own jobs (Lever's "commitment", Ashby's "employment type"), applied to boards that don't | Planned |
+| Normaliser (`src/normalise`) | Is it an internship, for which term ("Summer 2027"), which of 13 kinds of work, and where (countries, states, cities, remote); stored with each posting and filterable from the CLI | Done |
+| Classifier | A title classifier trained on boards that label their own jobs (Lever's "commitment", Ashby's "employment type"), for what the rules miss | Next |
 | Scheduler | Adaptive polling per board, a priority queue by due time, failure backoff and a circuit breaker, a long-running daemon | Planned |
 | Registry & discovery | Find which system a company uses and its board name, from its name or careers page, verified live | Planned |
 | Matcher & notifier | Your profile (roles, seasons, places, companies, keywords) scores each new posting; instant alerts for strong matches, a digest for the rest | Planned |
@@ -81,7 +81,9 @@ What this means for polling:
 - `postings`: one per job per board, keyed by the board's own id. The fields Spotter tracks (title, link,
   locations, workplace, department, team, employment type), the system's own dates, and Spotter's: first seen,
   last seen, closed, how many fetches in a row it's been missing, and whether it was already open when the board
-  was added (a baseline posting is not news, and doesn't count toward "how fast was it caught").
+  was added (a baseline posting is not news, and doesn't count toward "how fast was it caught"). Next to them,
+  what the normaliser read (internship and why, term, kind of work, remote, countries, place keys) and the
+  version of the rules that read it.
 - `events`: every new, changed (with the fields and their old values), closed and reopened posting, with when.
 - `fetches`: every fetch: its outcome (a listing, unchanged, no such board, or an error), bytes, requests, time
   taken, how many jobs were listed, new, changed and closed, and the error if any. This is what the scheduler learns
@@ -98,6 +100,59 @@ A board's listing is compared with the postings already stored for it:
   while they're being edited, and a false "closed" followed by a false "new" would mean a false alert.
 
 All of a board's changes are written in one transaction.
+
+## Reading postings
+
+Boards describe jobs in their own words, or not at all, so the normaliser reads every posting the same way and
+stores the result with it:
+
+- **Internship or not.** The title first: "intern", "internship", "co-op", "working student", "summer analyst"
+  and the words for it in 14 other languages (Werkstudent, Praktikum, stagiaire, prácticas, estágio, gyakornok,
+  staż, インターン and more), but not jobs *about* interns ("Internship Program Manager") or words that only look
+  like one ("International", "Early Stage"). A season with its year ("Summer 2027") counts too, unless the job is
+  for graduates. Then the board's own label, unless the title says the job is senior: a few boards label jobs
+  "Internship" by mistake.
+- **The term.** "Summer 2027", "2027 Summer", "Summer '27", "été 2027" and months ("ab März 2027") are read as
+  written. A season with no year gets the next one after the job was posted, marked as a guess. Graduation dates
+  ("Grad Year: Spring 2028") and the Spring framework are ignored.
+- **The kind of work**, one of 13: software, AI & ML, data, hardware & embedded, security, quant & trading,
+  product, design, research, IT, other engineering, business and other. A title usually names the job before its
+  subject ("UX Designer - Generative AI"), so the rules read the part before the first comma or dash first, and
+  the most specific rule wins. When the title says nothing about the work, the department decides.
+- **Where.** Location strings are split into places and read from the right, so "Denver, CO" is in Colorado and
+  "Bogotá, CO" is in Colombia. Remote work is noted with or without a place. Each posting gets keys for its
+  countries, states and cities, which is what `--where` matches.
+
+The rules are pure functions with a version number. When the number goes up, Spotter reads every stored posting
+again the next time it opens the database.
+
+### How well it reads
+
+Measured on 23 December 2026 on 55 real boards across all six systems: 15,346 postings. `npm run evaluate` prints
+the same measurements for your own database.
+
+- **Internships.** 9,896 of the postings carry the board's own label, which makes an answer key for the title
+  rules. Taking the labels as right, the title rules have 84.6% precision and 89.3% recall. Labels are wrong too,
+  so I read all 251 disagreements one by one:
+  - All 151 postings where only the title says internship are internships or student jobs labelled as something
+    else. 147 name it in the title (Werkstudent, Praktikum, prácticas, intern), one is a co-op and three are
+    student jobs.
+  - Of the 100 where only the label says internship, 41 are one trading firm's titles that name only the job,
+    24 carry a program's name instead, 15 are other programs, trainee and student roles, and 4 are internships
+    whose titles don't say so. The other 16 look like full-time jobs labelled "Internship" by mistake. Five of
+    those have senior titles, so Spotter overrules the label.
+  - On the 5,450 postings with no label, the title rules find 148 internships, and all 148 are.
+
+  Title and label together find 1,226 internships.
+- **Terms.** Of those 1,226, 230 say when (a season, a year or both), and 45 more give a season whose year is
+  worked out from when the job was posted. The rest don't say.
+- **Kinds of work.** On 200 internships drawn at random after the last change to the rules, 170 are right, 18
+  could fairly go either way (a quality job on a factory's data team, say, counted as engineering rather than
+  data), and 12 are wrong. Six of the 12 share one cause: a title whose only job word is "engineer" counts as
+  software. That suits tech companies but misreads industrial ones, where an engineer is more often mechanical
+  or electrical. Two earlier samples were used to write the rules, so they don't count.
+- **Places.** 95.4% of postings get a country. 205 more are remote with no country given, and 506 say nothing
+  that can be placed ("Hybrid", "In-Office", "N/A").
 
 ## Being polite
 
@@ -119,5 +174,7 @@ All of a board's changes are written in one transaction.
 - The tracker and store are tested together on an in-memory database.
 - The HTTP client is tested with a fake `fetch` and a fake clock (retries, backoff, `Retry-After`, 304, 404,
   rate limits) so the tests are instant and exact.
+- The normaliser is tested with made-up titles and places in the shapes real boards use, and measured on real
+  ones with `npm run evaluate` (see "How well it reads").
 - The CLI is tested end to end against a local server that behaves like the job boards.
 - `SPOTTER_LIVE=1 npm test` also reads one real board per system, to catch a system changing its format.
