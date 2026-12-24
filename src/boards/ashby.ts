@@ -1,6 +1,6 @@
 import type { BoardListing, Posting } from '../types.ts';
 import { singleRequest, workplace } from './adapter.ts';
-import { arr, distinct, id, isoTime, listOf, obj, str } from './read.ts';
+import { arr, distinct, id, isoTime, listOf, obj, str, webUrl } from './read.ts';
 
 /**
  * Ashby. Descriptions always come with the list (megabytes for a big board), but the endpoint answers 304 to a
@@ -13,7 +13,7 @@ export function parse(body: unknown): BoardListing {
     const job = obj(raw);
     const jobId = id(job?.id);
     const title = str(job?.title);
-    const url = str(job?.jobUrl);
+    const url = webUrl(job?.jobUrl);
     if (!job || !jobId || !title || !url || job.isListed === false) continue;
     const secondary = arr(job.secondaryLocations).map((s) => str(obj(s)?.location));
     postings.push({

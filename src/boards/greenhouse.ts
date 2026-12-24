@@ -1,6 +1,6 @@
 import type { BoardListing, Posting } from '../types.ts';
 import { PLAIN_TOKEN, singleRequest, workplace } from './adapter.ts';
-import { arr, distinct, id, isoTime, listOf, obj, str } from './read.ts';
+import { arr, distinct, id, isoTime, listOf, obj, str, webUrl } from './read.ts';
 
 /**
  * Greenhouse. The list endpoint without `content=true` leaves out descriptions (about 20 times smaller) and
@@ -14,7 +14,7 @@ export function parse(body: unknown): BoardListing {
     const job = obj(raw);
     const jobId = id(job?.id);
     const title = str(job?.title);
-    const url = str(job?.absolute_url);
+    const url = webUrl(job?.absolute_url);
     if (!job || !jobId || !title || !url) continue;
     company ??= str(job.company_name);
     const fields = metadata(job.metadata);

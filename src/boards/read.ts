@@ -4,6 +4,8 @@
  * the whole board.
  */
 
+import { printable } from '../text.ts';
+
 export type Json = Record<string, unknown>;
 
 export function obj(value: unknown): Json | null {
@@ -34,16 +36,33 @@ function describe(value: unknown): string {
   if (value === undefined) return 'nothing';
   if (value === null) return 'null';
   if (Array.isArray(value)) return 'a list';
-  if (typeof value === 'object') return `an object with ${Object.keys(value).slice(0, 4).join(', ') || 'no fields'}`;
+  if (typeof value === 'object') {
+    const keys = Object.keys(value).slice(0, 4).map((key) => printable(key).slice(0, 40));
+    return `an object with ${keys.join(', ') || 'no fields'}`;
+  }
   return typeof value;
 }
 
-/** A non-empty string with its whitespace tidied, or null. */
+/**
+ * A non-empty string with its whitespace tidied, or null. Control characters and direction overrides are dropped:
+ * a title is shown in a terminal, where they would act instead of showing.
+ */
 export function str(value: unknown): string | null {
   if (typeof value === 'number' && Number.isFinite(value)) return String(value);
   if (typeof value !== 'string') return null;
-  const tidy = value.replace(/\s+/g, ' ').trim();
+  const tidy = printable(value).replace(/\s+/g, ' ').trim();
   return tidy || null;
+}
+
+/** A link people can open: http or https only, so a board can't hand out `javascript:` or `file:` links. */
+export function webUrl(value: unknown): string | null {
+  const s = str(value);
+  if (!s || !/^https?:\/\//i.test(s)) return null;
+  try {
+    return new URL(s).href;
+  } catch {
+    return null;
+  }
 }
 
 /** An id: strings as they are, whole numbers as strings. */

@@ -1,6 +1,6 @@
 import type { BoardListing, Posting } from '../types.ts';
 import { singleRequest } from './adapter.ts';
-import { arr, countryCode, distinct, id, isoTime, listOf, obj, place, str, tidyPlace } from './read.ts';
+import { arr, countryCode, distinct, id, isoTime, listOf, obj, place, str, tidyPlace, webUrl } from './read.ts';
 
 /**
  * Recruitee. Each company is a subdomain; the offers endpoint includes descriptions and has no ETag. Workplace is
@@ -13,7 +13,7 @@ export function parse(body: unknown): BoardListing {
     const offer = obj(raw);
     const offerId = id(offer?.id);
     const title = str(offer?.title);
-    const url = str(offer?.careers_url);
+    const url = webUrl(offer?.careers_url);
     if (!offer || !offerId || !title || !url) continue;
     company ??= str(offer.company_name);
     const places = arr(offer.locations).map(obj);

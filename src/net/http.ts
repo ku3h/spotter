@@ -1,3 +1,4 @@
+import { printable } from '../text.ts';
 import { Semaphore, TokenBucket, realClock, type Clock } from './limiter.ts';
 
 /**
@@ -145,7 +146,9 @@ function parseJson(raw: Uint8Array, url: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
-    throw new HttpError(`GET ${url}: the answer isn't JSON (${text.slice(0, 60).replace(/\s+/g, ' ')}...)`, url, 200);
+    // The start of what came back, made safe to print: it could hold anything, escape codes included.
+    const start = printable(text.slice(0, 60)).replace(/\s+/g, ' ');
+    throw new HttpError(`GET ${url}: the answer isn't JSON (${start}...)`, url, 200);
   }
 }
 

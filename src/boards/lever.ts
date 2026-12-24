@@ -1,6 +1,6 @@
 import type { BoardListing, Posting } from '../types.ts';
 import { PLAIN_TOKEN, singleRequest, workplace } from './adapter.ts';
-import { arr, countryCode, distinct, id, isoTime, listOf, obj, str } from './read.ts';
+import { arr, countryCode, distinct, id, isoTime, listOf, obj, str, webUrl } from './read.ts';
 
 /**
  * Lever. The list is an array of postings with descriptions included and no ETag support, so a big company's
@@ -13,7 +13,7 @@ export function parse(body: unknown): BoardListing {
     const job = obj(raw);
     const jobId = id(job?.id);
     const title = str(job?.text);
-    const url = str(job?.hostedUrl);
+    const url = webUrl(job?.hostedUrl);
     if (!job || !jobId || !title || !url) continue;
     const categories = obj(job.categories) ?? {};
     const all = arr(categories.allLocations).map(str);

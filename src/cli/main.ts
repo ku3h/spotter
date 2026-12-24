@@ -7,6 +7,7 @@ import { checkBoards, type Checked } from '../check.ts';
 import { createHttp, type Http } from '../net/http.ts';
 import { normalise, parseRole, parseSeason, ROLES, termLabel, whereKeys, type Normalised, type Role } from '../normalise/index.ts';
 import { Store, type Board, type StoredPosting } from '../store/store.ts';
+import { printable } from '../text.ts';
 import { ATS_NAMES, type BoardRef } from '../types.ts';
 import { ago, columns, duration, fit, humanize, parseAge, places, plural, size } from './format.ts';
 
@@ -150,7 +151,7 @@ async function add(store: Store, http: Http, args: string[], values: Values): Pr
         failed++;
         break;
       case 'error':
-        out(`Watching ${label(b)}, but couldn't read it yet: ${checked.fetched.error}. "spotter check" will try again.`);
+        out(`Watching ${label(b)}, but couldn't read it yet: ${printable(checked.fetched.error)}. "spotter check" will try again.`);
         break;
       default:
         out(`Watching ${label(b)}: ${plural(b.open, 'open job')}.`);
@@ -186,7 +187,7 @@ function boards(store: Store, values: Values): number {
     return 0;
   }
   const now = Date.now();
-  const rows = all.map((b) => [boardKey(b), displayName(b.name, b.token), String(b.open), ago(b.lastFetchedAt, now), ago(b.lastChangedAt, now), status(b)]);
+  const rows = all.map((b) => [boardKey(b), printable(displayName(b.name, b.token)), String(b.open), ago(b.lastFetchedAt, now), ago(b.lastChangedAt, now), status(b)]);
   const [head, ...body] = columns([['BOARD', 'COMPANY', 'OPEN', 'CHECKED', 'LAST NEWS', 'STATUS'], ...rows]);
   out(paint('dim', head ?? ''));
   for (const line of body) out(line);
@@ -215,9 +216,9 @@ async function check(store: Store, http: Http, args: string[], values: Values): 
     out();
     out(paint('bold', `${plural(opened.length, values.interns ? 'new internship' : 'new job')}`));
     for (const { board: b, posting: p, read } of opened) {
-      out(`  ${p.title}`);
+      out(`  ${printable(p.title)}`);
       out(`    ${paint('dim', details(displayName(b.name, b.token), { ...p, ...read }))}`);
-      out(`    ${paint('dim', p.url)}`);
+      out(`    ${paint('dim', printable(p.url))}`);
     }
   }
 
@@ -289,10 +290,10 @@ function postings(store: Store, args: string[], values: Values): number {
     if (i > 0) out();
     const when = postedLabel(p, now);
     const badge = isNew(p, now) ? `${paint(['bold', 'green'], 'NEW')} ` : '';
-    const title = fit(p.title, width - when.length - (badge ? 6 : 2));
+    const title = fit(printable(p.title), width - when.length - (badge ? 6 : 2));
     out(`${badge}${paint('bold', title)}${' '.repeat(Math.max(2, width - title.length - when.length - (badge ? 4 : 0)))}${paint('dim', when)}`);
     out(`  ${details(p.company, p)}${p.closedAt ? paint('yellow', ` · closed ${ago(p.closedAt, now)}`) : ''}`);
-    out(`  ${paint('dim', p.url)}`);
+    out(`  ${paint('dim', printable(p.url))}`);
   });
   if (rows.length > limit) {
     out();
@@ -317,7 +318,7 @@ function watched(store: Store, text: string): Board {
 }
 
 function label(b: Board): string {
-  return b.name ? `${boardKey(b)} (${b.name})` : boardKey(b);
+  return b.name ? `${boardKey(b)} (${printable(b.name)})` : boardKey(b);
 }
 
 function status(b: Board): string {
@@ -329,7 +330,7 @@ function status(b: Board): string {
     case 'missing':
       return paint('yellow', 'no such board');
     case 'error':
-      return paint('red', `failing: ${b.error ?? 'unknown error'}`);
+      return paint('red', `failing: ${printable(b.error ?? 'unknown error')}`);
   }
 }
 
@@ -337,7 +338,7 @@ function outcome(c: Checked): string {
   const cost = paint('dim', `${size(c.fetched.bytes)} · ${duration(c.fetched.ms)}`);
   switch (c.fetched.kind) {
     case 'error':
-      return paint('red', `failed: ${c.fetched.error}`);
+      return paint('red', `failed: ${printable(c.fetched.error)}`);
     case 'missing':
       return paint('yellow', 'no such board');
     case 'unchanged':
@@ -360,8 +361,12 @@ function outcome(c: Checked): string {
 
 type Described = Pick<StoredPosting, 'locations' | 'workplace' | 'employment'> & Pick<Normalised, 'internship' | 'season' | 'seasonYear' | 'seasonGuessed'>;
 
+/**
+ * The company, places and kind of job on one line. Everything printed that came from a board goes through
+ * `printable`, so a database saved by an older Spotter, before text was cleaned as it was read, is safe too.
+ */
 function details(company: string, p: Described): string {
-  return [company, places(p.locations), p.workplace, kind(p)].filter(Boolean).join(' · ');
+  return printable([company, places(p.locations), p.workplace, kind(p)].filter(Boolean).join(' · '));
 }
 
 /** "Summer 2027 internship", "Internship", or the board's own word for the job. */

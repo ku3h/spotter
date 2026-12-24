@@ -1,6 +1,6 @@
 import type { BoardListing, Posting } from '../types.ts';
 import { singleRequest } from './adapter.ts';
-import { arr, countryCode, distinct, id, isoTime, listOf, obj, place, str } from './read.ts';
+import { arr, countryCode, distinct, id, isoTime, listOf, obj, place, str, webUrl } from './read.ts';
 
 /**
  * Workable, through the widget endpoint companies embed on their own sites: small (no descriptions), with the
@@ -13,7 +13,7 @@ export function parse(body: unknown): BoardListing {
     const job = obj(raw);
     const jobId = id(job?.shortcode);
     const title = str(job?.title);
-    const url = str(job?.shortlink) ?? str(job?.url);
+    const url = webUrl(job?.shortlink) ?? webUrl(job?.url);
     if (!job || !jobId || !title || !url) continue;
     const places = arr(job.locations)
       .map(obj)
